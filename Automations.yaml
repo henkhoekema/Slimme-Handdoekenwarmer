@@ -1,0 +1,150 @@
+  - id: handdoekenwarmer_beginwaarden
+    alias: Handdoekenwarmer beginwaarden instellen
+    description: >
+      Stelt bij het starten van Home Assistant
+      de standaardtijden en verwarmings- en pauzeduur in.
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions: []
+    actions:
+      # Standaard ochtendperiode: 06:00 - 09:00
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.handdoeken_ochtend_start
+        data:
+          time: "06:00:00"
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.handdoeken_ochtend_einde
+        data:
+          time: "09:00:00"
+      # Standaard avondperiode: 19:00 - 23:00
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.handdoeken_avond_start
+        data:
+          time: "19:00:00"
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.handdoeken_avond_einde
+        data:
+          time: "23:00:00"
+      # Standaard verwarmingsduur: 15 minuten
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.handdoeken_verwarmingsduur
+        data:
+          value: 15
+      # Standaard pauzeduur: 10 minuten
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.handdoeken_pauzeduur
+        data:
+          value: 10
+    trace:
+      stored_traces: 10
+    mode: single
+
+
+  - id: handdoekenwarmer_automatisch
+    alias: Handdoekenwarmer automatisch
+    description: >
+      Regelt de automatische verwarmingsperioden en
+      bewaakt de instellingen van de handdoekenwarmer.
+    triggers:
+      # Ochtendperiode
+      - trigger: time
+        at: input_datetime.handdoeken_ochtend_start
+        id: ochtend_start
+      - trigger: time
+        at: input_datetime.handdoeken_ochtend_einde
+        id: ochtend_einde
+      # Avondperiode
+      - trigger: time
+        at: input_datetime.handdoeken_avond_start
+        id: avond_start
+      - trigger: time
+        at: input_datetime.handdoeken_avond_einde
+        id: avond_einde
+      # Wijzigingen in instellingen
+      - trigger: state
+        entity_id:
+          - input_boolean.handdoeken_automatisch
+          - input_datetime.handdoeken_ochtend_start
+          - input_datetime.handdoeken_ochtend_einde
+          - input_datetime.handdoeken_avond_start
+          - input_datetime.handdoeken_avond_einde
+          - input_number.handdoeken_verwarmingsduur
+          - input_number.handdoeken_pauzeduur
+        id: instellingen_gewijzigd
+      # Home Assistant opstarten
+      - trigger: homeassistant
+        event: start
+        id: home_assistant_start
+    conditions: []
+    actions:
+      - choose:
+          # Veilig uitschakelen bij opstarten
+          - conditions:
+              - condition: trigger
+                id: home_assistant_start
+            sequence:
+              - action: script.turn_off
+                target:
+                  entity_id: script.handdoeken_verwarmingscyclus
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.lamp_2_stopcontact_1
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.handdoeken_automatisch
+        default:
+          - choose:
+              # Controleren of automatisch verwarmen toegestaan is
+              - conditions:
+                  - condition: state
+                    entity_id: input_boolean.handdoeken_automatisch
+                    state: "on"
+                  - condition: template
+                    value_template: >
+                      {% set t = now().hour * 3600 + now().minute * 60 + now().second %}
+
+                      {% set os = states('input_datetime.handdoeken_ochtend_start').split(':') %}
+                      {% set oe = states('input_datetime.handdoeken_ochtend_einde').split(':') %}
+                      {% set avs = states('input_datetime.handdoeken_avond_start').split(':') %}
+                      {% set ave = states('input_datetime.handdoeken_avond_einde').split(':') %}
+
+                      {% set ochtend_start = os[0]|int * 3600 + os[1]|int * 60 + os[2]|int %}
+                      {% set ochtend_einde = oe[0]|int * 3600 + oe[1]|int * 60 + oe[2]|int %}
+                      {% set avond_start = avs[0]|int * 3600 + avs[1]|int * 60 + avs[2]|int %}
+                      {% set avond_einde = ave[0]|int * 3600 + ave[1]|int * 60 + ave[2]|int %}
+
+                      {% set ochtend = ochtend_start < ochtend_einde and ochtend_start <= t < ochtend_einde %}
+                      {% set avond = avond_start != avond_einde and (
+                        (avond_start < avond_einde and avond_start <= t < avond_einde)
+                        or
+                        (avond_start > avond_einde and (t >= avond_start or t < avond_einde))
+                      ) %}
+
+                      {{ ochtend or avond }}
+                sequence:
+                  # Bestaande cyclus stoppen en opnieuw starten
+                  - action: script.turn_off
+                    target:
+                      entity_id: script.handdoeken_verwarmingscyclus
+                  - action: script.turn_on
+                    target:
+                      entity_id: script.handdoeken_verwarmingscyclus
+            default:
+              # Buiten de periode of automatisch uit
+              - action: script.turn_off
+                target:
+                  entity_id: script.handdoeken_verwarmingscyclus
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.lamp_2_stopcontact_1
+    trace:
+      stored_traces: 10
+    mode: restart
+    max_exceeded: silent

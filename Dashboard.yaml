@@ -1,0 +1,59 @@
+type: vertical-stack
+cards:
+  - color: state
+    type: entities
+    title: Slimme Handdoekenwarmer
+    show_header_toggle: false
+    entities:
+      - entity: switch.handdoeken_warmer
+        name: Handdoekenwarmer
+        icon: mdi:toggle-switch-variant
+        tap_action:
+          action: none
+      - entity: input_boolean.handdoeken_automatisch
+        name: Automatisch programma
+        icon: mdi:autorenew
+        tap_action:
+          action: none
+  - type: entities
+    title: Ochtend Periode
+    show_header_toggle: false
+    entities:
+      - entity: input_datetime.handdoeken_ochtend_start
+        name: Starttijd
+        icon: mdi:weather-sunset-up
+        tap_action:
+          action: none
+      - entity: input_datetime.handdoeken_ochtend_einde
+        name: Eindtijd
+        icon: mdi:weather-sunny
+        tap_action:
+          action: none
+  - type: entities
+    title: Avond Periode
+    show_header_toggle: false
+    entities:
+      - entity: input_datetime.handdoeken_avond_start
+        name: Starttijd
+        icon: mdi:weather-sunset
+        tap_action:
+          action: none
+      - entity: input_datetime.handdoeken_avond_einde
+        name: Eindtijd
+        icon: mdi:weather-night
+        tap_action:
+          action: none
+  - type: entities
+    title: Cyclus
+    show_header_toggle: false
+    entities:
+      - entity: input_number.handdoeken_verwarmingsduur
+        name: Tijd aan
+        icon: mdi:clock-fast
+        tap_action:
+          action: none
+      - entity: input_number.handdoeken_pauzeduur
+        name: Pauzeduur
+        icon: mdi:pause-circle-outline
+        tap_action:
+          action: none

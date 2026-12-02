@@ -1,0 +1,52 @@
+handdoeken_verwarmingscyclus:
+  alias: Handdoekenwarmer verwarmingscyclus
+  description: >
+    Voert een herhalende verwarmings- en pauzecyclus uit
+    zolang een automatische verwarmingsperiode actief is.
+  sequence:
+    # Eerst de uitgang veilig uitschakelen
+    - action: switch.turn_off
+      target:
+        entity_id: switch.handdoeken_warmer
+    - repeat:
+        while:
+          - condition: template
+            value_template: >
+              {% set t = now().hour * 3600 + now().minute * 60 + now().second %}
+
+              {% set os = states('input_datetime.handdoeken_ochtend_start').split(':') %}
+              {% set oe = states('input_datetime.handdoeken_ochtend_einde').split(':') %}
+              {% set as = states('input_datetime.handdoeken_avond_start').split(':') %}
+              {% set ae = states('input_datetime.handdoeken_avond_einde').split(':') %}
+
+              {% set ochtend_start = os[0]|int * 3600 + os[1]|int * 60 + os[2]|int %}
+              {% set ochtend_einde = oe[0]|int * 3600 + oe[1]|int * 60 + oe[2]|int %}
+              {% set avond_start = as[0]|int * 3600 + as[1]|int * 60 + as[2]|int %}
+              {% set avond_einde = ae[0]|int * 3600 + ae[1]|int * 60 + ae[2]|int %}
+
+              {% set ochtend = ochtend_start < ochtend_einde and ochtend_start <= t < ochtend_einde %}
+              {% set avond = avond_start != avond_einde and (
+                (avond_start < avond_einde and avond_start <= t < avond_einde)
+                or
+                (avond_start > avond_einde and (t >= avond_start or t < avond_einde))
+              ) %}
+
+              {{ is_state('input_boolean.handdoeken_automatisch', 'on')
+                 and (ochtend or avond) }}
+        sequence:
+          # Verwarming inschakelen
+          - action: switch.turn_on
+            target:
+              entity_id: switch.handdoeken_warmer
+          # Instelbare verwarmingsduur
+          - delay:
+              minutes: "{{ states('input_number.handdoeken_verwarmingsduur') | int(15) }}"
+          # Verwarming uitschakelen
+          - action: switch.turn_off
+            target:
+              entity_id: switch.handdoeken_warmer
+          # Instelbare pauzeduur
+          - delay:
+              minutes: "{{ states('input_number.handdoeken_pauzeduur') | int(10) }}"
+  mode: restart
+  max_exceeded: silent
